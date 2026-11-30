@@ -42,7 +42,8 @@ header .sub{display:none!important}.tot{font-size:.72rem!important;padding:2px 9
 .paybox input{font:700 1.05rem monospace;letter-spacing:2px;text-transform:uppercase;padding:9px 12px;border:2px solid #16305a;border-radius:10px;width:220px;max-width:100%}
 .paybox .msg{margin-top:8px;font-size:.86rem;font-weight:600}.paybox .note{font-size:.76rem;color:#888;padding:0 22px 16px}
 .unl{display:inline-block;margin-left:6px;background:#178a55;color:#fff;border-radius:999px;padding:1px 9px;font-size:.75rem;font-weight:700}
-
+.sol::after{content:var(--wm,"");display:block;text-align:right;font-size:11px;color:#b3a27c;margin-top:8px;letter-spacing:.2px}
+@media print{html body .card .sol,html body .card.open .sol{display:none!important}body::before{content:"Printing is disabled for this app.";display:block;padding:40px;font:600 18px system-ui}}
 .prog{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 2px;font-size:.82rem}
 .pbar{flex:1 1 160px;height:8px;background:var(--line);border-radius:99px;overflow:hidden;display:flex;min-width:120px}
 .pbar i{display:block;height:100%}.pbar .c{background:#2e9e64}.pbar .w{background:#d0503c}
@@ -169,14 +170,16 @@ function payHTML(){return `<div class="paybox"><div class="ph"><div class="lkb">
 <div class="sp"><span class="sn">3</span><div><h4>Enter your email and code</h4><p>Use the same email you sent on WhatsApp.</p><input id="uemail" type="email" placeholder="your email" style="width:260px;letter-spacing:0;text-transform:none;font:600 1rem system-ui;margin-bottom:6px"><br><input id="ucode" placeholder="6-digit code" maxlength="6" inputmode="numeric"> <button class="btn ul" onclick="unlock()">🔓 Unlock</button><div class="msg" id="umsg"></div></div></div></div>
 <div class="note">Your code works on up to 2 devices with your email. Do not share it. If you change your phone, message us on WhatsApp.</div></div>`}
 const MKS='usp-pyqsci-mk';let MKEY=null;
-const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function dec(key,s){const a=b64(s);return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},key,a.slice(12)))}
-async function initKey(){try{const r=localStorage.getItem(MKS);if(r)MKEY=await crypto.subtle.importKey('raw',b64(r),'AES-GCM',false,['decrypt'])}catch(e){}}
-const API=(window.PYQ_API||'')+'/.netlify/functions/activate';
+const API=(window.PYQ_API||'')+'/.netlify/functions/activate',CAPI=(window.PYQ_API||'')+'/.netlify/functions/chapter';
 function devId(){let d=localStorage.getItem('usp-pyq-dev');if(!d){d=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('usp-pyq-dev',d)}return d}
+function getAcc(){try{return JSON.parse(localStorage.getItem('usp-pyqsci-acc')||'null')}catch(e){return null}}
+function setWM(){document.documentElement.style.setProperty('--wm',MKEY?JSON.stringify('Licensed to '+MKEY.email+' · Unique Study Point'):'""')}
+async function initKey(){try{localStorage.removeItem(MKS)}catch(e){}const a=getAcc();MKEY=(a&&a.email&&a.code)?a:null;setWM()}
 async function act(email,code){const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,code,device:devId()})});return r.json()}
-function lockAgain(msg){localStorage.removeItem(MKS);localStorage.removeItem('usp-pyqsci-acc');MKEY=null;CHS.forEach(c=>{if(c.lock){c.loaded=false}});if(msg)setTimeout(()=>alert(msg),300)}
-async function recheck(){try{const a=JSON.parse(localStorage.getItem('usp-pyqsci-acc')||'null');if(!a||!MKEY)return;
+function lockAgain(msg){localStorage.removeItem(MKS);localStorage.removeItem('usp-pyqsci-acc');MKEY=null;setWM();CHS.forEach(c=>{if(c.lock){c.loaded=false;c.data.forEach(d=>{delete d.steps;delete d.ans;delete d.note})}});if(msg)setTimeout(()=>alert(msg),300)}
+async function getCh(slug){const r=await fetch(CAPI,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:MKEY.email,code:MKEY.code,device:devId(),slug})});const j=await r.json();
+ if(!j.ok){const e=new Error(j.error||'Could not load');e.lockout=!!(j.revoked||j.expired||j.relogin);throw e}return j.data}
+async function recheck(){try{const a=getAcc();if(!a||!MKEY)return;
  if(a.valid&&a.valid<new Date().toISOString().slice(0,10)){lockAgain('Your full access has expired. Please WhatsApp 8103405051 to renew.');setCh(CI,true);draw();return}
  if(Date.now()-(a.chk||0)<864e5)return;const j=await act(a.email,a.code);
  if(j.ok){a.chk=Date.now();a.valid=j.valid;localStorage.setItem('usp-pyqsci-acc',JSON.stringify(a))}else if(j.revoked||j.expired){lockAgain(j.error);setCh(CI,true);draw()}}catch(e){}}
@@ -184,10 +187,10 @@ async function unlock(){const m=document.getElementById('umsg');const email=(doc
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){m.style.color='#c33';m.textContent='Please enter your email.';return}
  if(code.length!=6){m.style.color='#c33';m.textContent='Please enter the 6-digit code.';return}m.style.color='#555';m.textContent='Checking…';
  try{const j=await act(email,code);if(!j.ok){m.style.color='#c33';m.textContent=j.error||'Could not verify. Try again.';return}
-  localStorage.setItem(MKS,j.mk);localStorage.setItem('usp-pyqsci-acc',JSON.stringify({email,code,valid:j.valid,chk:Date.now()}));await initKey();
+  localStorage.setItem('usp-pyqsci-acc',JSON.stringify({email,code,valid:j.valid,chk:Date.now()}));await initKey();
   m.style.color='#178a55';m.textContent='✓ Unlocked! Opening…';setCh(CI,true);draw()}catch(x){m.style.color='#c33';m.textContent='No internet or server busy. Please try again.'}}
 let PEND=null,LOADING={};
-function load(i){if(CHS[i].loaded||LOADING[i])return;LOADING[i]=1;const c=CHS[i];(c.lock?fetch('data/'+c.slug+'.enc').then(r=>r.text()).then(s=>dec(MKEY,s.trim())).then(u=>JSON.parse(new TextDecoder().decode(u))):fetch('data/'+c.slug+'.json').then(r=>r.json())).then(h=>{c.data.forEach(d=>Object.assign(d,h[d.id]));c.loaded=true;if(CI==i){draw();if(PEND){const p=PEND;PEND=null;goTo(p)}}}).catch(()=>{LOADING[i]=0;if(c.lock&&!MKEY){if(CI==i)draw();return}document.getElementById('list').innerHTML='<p style="text-align:center;padding:40px">Could not load. Check internet and <a href="" onclick="location.reload()">reload</a>.</p>'})}
+function load(i){if(CHS[i].loaded||LOADING[i])return;LOADING[i]=1;const c=CHS[i];(c.lock?getCh(c.slug):fetch('data/'+c.slug+'.json').then(r=>r.json())).then(h=>{c.data.forEach(d=>Object.assign(d,h[d.id]));c.loaded=true;if(CI==i){draw();if(PEND){const p=PEND;PEND=null;goTo(p)}}}).catch(e=>{LOADING[i]=0;if(e&&e.lockout){lockAgain(e.message);if(CI==i)draw();return}if(c.lock&&!MKEY){if(CI==i)draw();return}if(c.lock&&e&&e.message&&CI==i){document.getElementById('list').innerHTML='<p style="text-align:center;padding:40px">'+e.message+'</p>';return}document.getElementById('list').innerHTML='<p style="text-align:center;padding:40px">Could not load. Check internet and <a href="" onclick="location.reload()">reload</a>.</p>'})}
 function goTo(id){if(CHOF[id]!=null&&CHS[CHOF[id]].lock&&!MKEY){setCh(CHOF[id]);draw();return}if(CHOF[id]!=null&&!CHS[CHOF[id]].loaded){PEND=id;setCh(CHOF[id]);draw();return}if(CHOF[id]!=null&&CHOF[id]!=CI){setCh(CHOF[id]);draw()}let el=document.querySelector(`article[data-id="${id}"]`);if(!el){fy='all';fm='all';fs='all';draw();el=document.querySelector(`article[data-id="${id}"]`)}
  if(!el)return;const top=el.getBoundingClientRect().top+scrollY-document.querySelector('.bar').offsetHeight-10;scrollTo({top,behavior:'smooth'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1800)}
 function setLast(id){P.last=id;save()}
@@ -228,5 +231,5 @@ initKey().then(()=>{setCh(Math.min(P.ch||0,CHS.length-1),true);draw();recheck();
 let LY=0;addEventListener('scroll',()=>{const y=scrollY,b=document.querySelector('.bar');if(y>LY+8&&y>250)b.classList.add('hid');else if(y<LY-8)b.classList.remove('hid');LY=y},{passive:true});
 let tmr;addEventListener('scroll',()=>{clearTimeout(tmr);tmr=setTimeout(()=>{const off=document.querySelector('.bar').offsetHeight+20;const a=[...document.querySelectorAll('article[data-id]')].find(e=>e.getBoundingClientRect().bottom>off+60);if(a&&scrollY>200){P.last=a.dataset.id;save();if(!document.getElementById('resume'))prog()}},400)},{passive:true});
 </script><script>(function(){var n=0,s=0;CHS.forEach(function(c){n+=c.data.length;c.data.forEach(function(d){s+=(+d.marks||0)})});
-document.getElementById('tot').innerHTML='📚 Total <b>'+n.toLocaleString('en-IN')+'</b> PYQs <span>· '+CHS.length+' chapters · '+s.toLocaleString('en-IN')+' marks · CBSE Board 2022–2026 (main + compartment)</span>'+(localStorage.getItem('usp-pyqsci-mk')?'<span class="unl">✓ Full version</span>':'<span class="unl" style="background:#d32630">First 3 chapters free · Unlock all ₹99</span>');})();</script>
+document.getElementById('tot').innerHTML='📚 Total <b>'+n.toLocaleString('en-IN')+'</b> PYQs <span>· '+CHS.length+' chapters · '+s.toLocaleString('en-IN')+' marks · CBSE Board 2022–2026 (main + compartment)</span>'+(localStorage.getItem('usp-pyqsci-acc')?'<span class="unl">✓ Full version</span>':'<span class="unl" style="background:#d32630">First 3 chapters free · Unlock all ₹99</span>');})();</script>
 </body></html>

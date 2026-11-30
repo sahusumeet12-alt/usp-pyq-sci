@@ -20,5 +20,5 @@ export default async (req)=>{
     r.devices.push(dev);if(!r.activated)r.activated=new Date().toISOString();
   }
   r.fails=0;r.lastSeen=new Date().toISOString();await st.setJSON(email,r);
-  return J({ok:true,mk:process.env.PYQ_MASTER_KEY,valid:r.valid,name:r.name||""});
+  return J({ok:true,valid:r.valid,name:r.name||""});
 };
