@@ -7,7 +7,7 @@ export default async (req)=>{
   let b;try{b=await req.json()}catch{return J({error:"Bad request"},400)}
   const email=String(b.email||"").trim().toLowerCase(),code=String(b.code||"").replace(/\D/g,""),dev=String(b.device||"").slice(0,64);
   if(!email||!code||!dev)return J({ok:false,error:"Please enter your email and 6-digit code."});
-  const st=getStore("pyq-students");const r=await st.get(email,{type:"json"});
+  const st=getStore({name:"pyq-students",consistency:"strong"});const r=await st.get(email,{type:"json"});
   if(!r)return J({ok:false,error:"This email is not registered. Please WhatsApp 8103405051 after payment."});
   if((r.fails||0)>=10&&Date.now()-(r.failAt||0)<3600e3)return J({ok:false,error:"Too many wrong tries. Try again after 1 hour."});
   if(r.code!==code){r.fails=(r.fails||0)+1;r.failAt=Date.now();await st.setJSON(email,r);return J({ok:false,error:"Wrong code. Please check the code sent on WhatsApp."})}

@@ -76,7 +76,7 @@ function render(){const q=document.getElementById('q').value.toLowerCase();const
  document.getElementById('tb').innerHTML=L.map(s=>`<tr><td><b>${s.email}</b><br><small>${s.name||''} ${s.mobile||''}</small></td><td><code>${s.code}</code></td><td>${status(s)}</td><td>${fmt(s.valid)}</td><td>${(s.devices||[]).length}/2</td>
  <td><div class="acts"><a class="btn wa sm" target="_blank" href="${waLink(s)}" style="text-decoration:none">WhatsApp</a>${s.revoked?`<button class="btn ghost sm" onclick="act('restore','${s.email}')">Restore</button>`:`<button class="btn red sm" onclick="if(confirm('Stop access for ${s.email}?'))act('revoke','${s.email}')">Stop</button>`}
  <button class="btn ghost sm" onclick="act('resetDevices','${s.email}')" title="Allow on new phone">Reset devices</button><button class="btn ghost sm" onclick="ext('${s.email}')">Extend</button><button class="btn ghost sm" onclick="if(confirm('Give a NEW code to ${s.email}? Old code will stop working.'))act('newCode','${s.email}')">New code</button></div></td></tr>`).join('')||'<tr><td colspan=6>No students yet.</td></tr>'}
-async function act(a,email,extra){try{await api(Object.assign({action:a,email},extra||{}));load()}catch(e){alert(e.message)}}
+async function act(a,email,extra){try{const j=await api(Object.assign({action:a,email},extra||{}));if(a==='resetDevices')alert('Done! Devices reset for '+email+' (now '+((j.student&&j.student.devices||[]).length)+'/2). Student can unlock on new phone now.');load()}catch(e){alert(e.message)}}
 function ext(email){const v=prompt('New valid-till date (YYYY-MM-DD)','2027-03-31');if(v&&/^\d{4}-\d\d-\d\d$/.test(v))act('extend',email,{valid:v})}
 if(PW)login();
 </script></body></html>

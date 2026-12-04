@@ -11,7 +11,7 @@ export default async (req)=>{
   const email=String(b.email||"").trim().toLowerCase(),code=String(b.code||"").replace(/\D/g,""),dev=String(b.device||"").slice(0,64),slug=String(b.slug||"");
   if(!/^[a-z0-9_-]{1,40}$/.test(slug))return J({ok:false,error:"Bad chapter."},400);
   if(!email||!code||!dev)return J({ok:false,relogin:true,error:"Please unlock again with your email and code."});
-  const st=getStore("pyq-students");const r=await st.get(email,{type:"json"});
+  const st=getStore({name:"pyq-students",consistency:"strong"});const r=await st.get(email,{type:"json"});
   if(!r)return J({ok:false,relogin:true,error:"This email is not registered. Please WhatsApp 8103405051."});
   if((r.fails||0)>=10&&Date.now()-(r.failAt||0)<3600e3)return J({ok:false,error:"Too many wrong tries. Try again after 1 hour."});
   if(r.code!==code){r.fails=(r.fails||0)+1;r.failAt=Date.now();await st.setJSON(email,r);return J({ok:false,relogin:true,error:"Your code has changed. Please unlock again with the new code."})}
